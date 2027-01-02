@@ -6,18 +6,29 @@
 
 先准备独立的 webhook_id、至少 32 个字符的高熵令牌和允许的 DevEUI。安装后绑定设备，通过受控 HTTPS 代理只转发 POST /thingpark/{webhook_id} 到运行端口 9002，保留 9001 为内部端口。安装器不会自动开放回调端口。向已绑定设备发送已知上行并核对遥测，HTTP 204 也可能表示忽略了未绑定设备的消息。
 
-如需提前核对本机镜像，可在有 Docker 和 Go 1.22 或更高版本的 Linux 主机进入本仓库根目录。按目标平台设置 `platform`，ARM64 主机改为 `linux/arm64`。拉取步骤需要访问镜像仓库，检查程序只读取标准输入，不启动容器。
+如需提前核对本机镜像，可在有 Docker 和 Go 1.22 或更高版本的 Linux 主机取得含检查工具（`cmd/check-image`）的源码。固定使用提交 `a23f40148a845cb61e2ad2edc95dcb66041ba528`，不要用浮动的分支或标签代替：
 
-```sh
+```bash
+git clone https://github.com/ThingsPanel/thingspanel-connector-actility-thingpark.git
+cd thingspanel-connector-actility-thingpark
+git checkout a23f40148a845cb61e2ad2edc95dcb66041ba528
+```
+
+按目标平台设置 `platform`，ARM64 主机改为 `linux/arm64`。拉取步骤需要访问镜像仓库，检查程序只读取标准输入，不启动容器；输入超过 4 MiB 会被拒绝。脚本须开启 Bash `pipefail`，避免管道前段失败被后段掩盖。Docker API 1.49 或更高版本应显式用 `docker image inspect --platform` 指定平台：
+
+```bash
+set -o pipefail
 platform=linux/amd64
 image='ghcr.io/thingspanel/thingspanel-connector-actility-thingpark@sha256:d7ad97a59b7b9f84e55f9ff377c683f4930a3d69bb42ddd8ced945c9861a4365'
-go build -o ./check-image ./cmd/check-image &&
-docker pull --platform "$platform" "$image" &&
-docker image inspect "$image" | ./check-image "$platform" &&
+go build -o ./check-image ./cmd/check-image
+docker pull --platform "$platform" "$image"
+docker image inspect --platform "$platform" "$image" | ./check-image "$platform"
 echo '本机镜像记录与目标平台和索引摘要匹配'
 ```
 
-退出码 0 表示本机记录匹配。非零时暂停安装，核对平台、版本及 `RepoDigests` 中的完整仓库名和索引摘要。如果 Docker 只记录了某个平台的子清单摘要，工具也会拒绝，此时需要核实索引与子清单的对应关系。不要把镜像 ID 或子清单摘要当作索引摘要。检查结果不证明镜像来源、签名、实机连通性或安装成功。
+旧版 Docker 若不支持 `inspect --platform`，只可在与目标相同架构的主机上、且 inspect 输出的 `Os`/`Architecture` 明确与目标一致时去掉该参数使用；跨架构记录或平台信息不明确时不要据此判断。
+
+退出码 0 表示本机记录匹配。非零时暂停安装，核对平台、版本及 `RepoDigests` 中的完整仓库名和索引摘要。如果 Docker 只记录了某个平台的子清单摘要，工具也会拒绝；子清单摘要不足以通过检查，但这本身不能断言镜像损坏，此时应核实索引与子清单的对应关系。不要把镜像 ID 或子清单摘要当作索引摘要。检查结果不证明镜像来源、签名、实机连通性或安装成功。
 
 通过当前环境的 ThingsPanel 插件安装入口选择该版本。若安装目录没有该版本，请联系维护者核对签名目录。安装后从服务所在内网检查 `/health`，再按上面的步骤验证设备数据。不要公开 SDK 管理端口。
 
