@@ -32,6 +32,36 @@ jobs:
           docker pull --platform linux/amd64 "$IMAGE"
           test "$(docker image inspect "$IMAGE" --format '{{.Id}}')" = sha256:a55c42a338a1863670504e221766c9d45f64b7966874ab3ee9c8e60e840aa896
           docker image inspect "$IMAGE" | "$RUNNER_TEMP/check-amd64" linux/amd64
+  archive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+    steps:
+      - name: Validate original release archives without executing plugin code
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git fetch --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA" "$SOURCE"
+          git show "$GITHUB_SHA:.github/verification/archive_precheck.py" > precheck.py
+          git show "$SOURCE:plugin-catalog-entry.example.json" > entry.json
+          source="https://github.com/$GITHUB_REPOSITORY"
+          image_id=sha256:a55c42a338a1863670504e221766c9d45f64b7966874ab3ee9c8e60e840aa896
+          ref=sha256:649bc65e75c6d237d2913f0c7078322be629c7f3e835f4921fcbacd91e4d26b7
+          if [ "$ARCH" = arm64 ]; then
+            image_id=sha256:fde5623a467cce253bc36aa3a66c835048f49e104d17299a2ab16143c0d309bf
+            ref=sha256:853ce64a939e00d49345cb8cf4971b6681b5bcc8bd3427e2e3f426d16d359b09
+          fi
+          docker pull --platform "linux/$ARCH" "${IMAGE%@*}@$ref"
+          docker tag "$image_id" "$PLUGIN:$VERSION-$ARCH"
+          docker save -o image.tar "$PLUGIN:$VERSION-$ARCH"
+          python3 -IB precheck.py --plugin-id "$PLUGIN" --arch "$ARCH" --tar image.tar \
+            --catalog-entry entry.json --expect-config-id "$image_id" \
+            --expect-source "$source" --expect-revision "$SOURCE"
   catalog:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -69,7 +99,7 @@ jobs:
           exit "$failed"
   report:
     if: always()
-    needs: [candidate, catalog]
+    needs: [candidate, catalog, archive]
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     permissions:
@@ -79,13 +109,15 @@ jobs:
       - name: Attach independent results to the exact pull request commit
         env:
           GH_TOKEN: ${{ github.token }}
+          ARCHIVE: ${{ needs.archive.result }}
           BUILD: ${{ needs.candidate.result }}
           CATALOG: ${{ needs.catalog.result }}
         run: |
           test "$(gh api "repos/$GITHUB_REPOSITORY/pulls/1" --jq '.head.sha')" = "$CANDIDATE"
-          for check in source-and-image signed-catalog; do
+          for check in source-and-image signed-catalog archive; do
             result=$BUILD
             if [ "$check" = signed-catalog ]; then result=$CATALOG; fi
+            if [ "$check" = archive ]; then result=$ARCHIVE; fi
             state=failure
             if [ "$result" = success ]; then state=success; fi
             gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$CANDIDATE" \
