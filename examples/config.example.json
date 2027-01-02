@@ -1,0 +1,6 @@
+{
+  "source_id": "thingpark-line",
+  "webhook_id": "example-route",
+  "webhook_token": "REPLACE_WITH_AT_LEAST_32_CHAR_HIGH_ENTROPY_TOKEN",
+  "device_euis": "0011223344556677"
+}
