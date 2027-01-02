@@ -62,7 +62,7 @@ func TestRun(t *testing.T) {
 			`[{"Os":"linux","Architecture":"amd64"}]`, 1},
 		{"null digests", []string{"linux/amd64"}, inspect("linux", "amd64", "null"), 1},
 		{"empty digests", []string{"linux/amd64"}, inspect("linux", "amd64", "[]"), 1},
-		{"null digest element", []string{"linux/amd64"}, inspect("linux", "amd64", `[null,"` + digest + `"]`), 1},
+		{"null digest element", []string{"linux/amd64"}, inspect("linux", "amd64", `[null,"`+digest+`"]`), 1},
 		{"digest not string", []string{"linux/amd64"}, inspect("linux", "amd64", "[1]"), 1},
 		{"same digest other repo", []string{"linux/amd64"},
 			inspect("linux", "amd64",
