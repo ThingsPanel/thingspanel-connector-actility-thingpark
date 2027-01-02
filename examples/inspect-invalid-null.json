@@ -1,0 +1,10 @@
+[
+  {
+    "Os": "linux",
+    "Architecture": "amd64",
+    "RepoDigests": [
+      null,
+      "ghcr.io/thingspanel/thingspanel-connector-actility-thingpark@sha256:d7ad97a59b7b9f84e55f9ff377c683f4930a3d69bb42ddd8ced945c9861a4365"
+    ]
+  }
+]
